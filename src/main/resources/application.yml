@@ -175,3 +175,6 @@ location-sync-gateway:
     enabled: ${ML_PREDICTION_ENABLED:false}
   llm-explanations:
     enabled: ${LLM_EXPLANATIONS_ENABLED:false}
+  executor:
+    parallel-updates: ${EXECUTOR_PARALLEL_UPDATES:true}
+    batch-size: ${EXECUTOR_BATCH_SIZE:50}
