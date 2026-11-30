@@ -77,10 +77,9 @@ class IngestionScheduler(
                                 },
                                 address = null, // TODO: Parse address from snapshot
                                 phone = snapshot.fields["PHONE"],
-                                openingHours = emptyList(), // TODO: Parse hours from snapshot
+                                openingHours = null, // TODO: Parse hours from snapshot
                                 categories = snapshot.fields["CATEGORIES"]?.split(",")?.map { it.trim() },
-                                website = snapshot.fields["WEBSITE"],
-                                email = snapshot.fields["EMAIL"]
+                                website = snapshot.fields["WEBSITE"]
                             )
                         )
 

@@ -9,6 +9,7 @@ import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Singleton
 import kotlinx.coroutines.reactor.awaitSingle
 import org.slf4j.LoggerFactory
+import reactor.core.publisher.Mono
 import java.time.Instant
 
 /**
@@ -70,7 +71,7 @@ class GoogleOAuthManager(
                 )
             )
 
-            val response = httpClient.retrieve(request, TokenResponse::class.java).awaitSingle()
+            val response = Mono.from(httpClient.retrieve(request, TokenResponse::class.java)).awaitSingle()
 
             val newToken = OAuthToken(
                 accessToken = response.access_token,
@@ -109,7 +110,7 @@ class GoogleOAuthManager(
                 )
             )
 
-            val response = httpClient.retrieve(request, TokenResponse::class.java).awaitSingle()
+            val response = Mono.from(httpClient.retrieve(request, TokenResponse::class.java)).awaitSingle()
 
             val token = OAuthToken(
                 accessToken = response.access_token,
@@ -164,7 +165,7 @@ class GoogleOAuthManager(
                 mapOf("token" to token)
             )
 
-            httpClient.retrieve(request, String::class.java).awaitSingle()
+            Mono.from(httpClient.retrieve(request, String::class.java)).awaitSingle()
             tokenStore.deleteToken(DataSource.GOOGLE_MY_BUSINESS)
 
             logger.info("Successfully revoked OAuth token")

@@ -9,6 +9,7 @@ import io.micronaut.http.client.annotation.Client
 import jakarta.inject.Singleton
 import kotlinx.coroutines.reactor.awaitSingleOrNull
 import org.slf4j.LoggerFactory
+import reactor.core.publisher.Mono
 import java.time.Instant
 
 /**
@@ -79,7 +80,7 @@ class GoogleMyBusinessConnector(
                 .header("Authorization", "Bearer $accessToken")
                 .header("Accept", "application/json")
 
-            val response = httpClient.retrieve(request, GmbLocationResponse::class.java)
+            val response = Mono.from(httpClient.retrieve(request, GmbLocationResponse::class.java))
                 .awaitSingleOrNull()
 
             if (response == null) {
