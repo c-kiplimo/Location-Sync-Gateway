@@ -26,7 +26,8 @@ import org.slf4j.LoggerFactory
 @Requires(property = "kafka.enabled", value = "true", defaultValue = "false")
 class SnapshotConsumer(
     private val conflictDetectionService: ConflictDetectionService,
-    private val eventProducer: LocationEventProducerService
+    private val eventProducer: LocationEventProducerService,
+    private val errorHandler: KafkaErrorHandler
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -79,6 +80,9 @@ class SnapshotConsumer(
                 duration
             )
 
+            // Clear retry tracking on success
+            errorHandler.clearRetryTracking(partition, offset)
+
         } catch (e: Exception) {
             logger.error(
                 "Error processing snapshot event: messageId={}, locationId={}, partition={}, offset={}",
@@ -88,8 +92,14 @@ class SnapshotConsumer(
                 offset,
                 e
             )
-            // In production, this would be sent to a dead letter queue
-            throw e // Causes Kafka to retry
+
+            // Handle error with retry logic and DLQ
+            val shouldRetry = errorHandler.handleSnapshotError(record, e)
+
+            if (shouldRetry) {
+                throw e // Causes Kafka to retry
+            }
+            // If not retrying, error was sent to DLQ, continue processing next message
         }
     }
 }

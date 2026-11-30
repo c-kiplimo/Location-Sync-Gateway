@@ -1,5 +1,6 @@
 package com.locationsync.gateway.kafka.event
 
+import com.locationsync.gateway.model.Conflict
 import com.locationsync.gateway.model.ai.QualityScore
 import com.locationsync.gateway.model.enums.DataSource
 import com.locationsync.gateway.model.enums.FieldType
@@ -28,4 +29,17 @@ data class ConflictDetectedEvent(
     val correlationId: String? = null
 ) {
     fun toKey(): String = "$locationId:${fieldType.name}"
+
+    /**
+     * Convert this event to a Conflict model object.
+     */
+    fun toConflict(): Conflict = Conflict(
+        id = UUID.fromString(conflictId),
+        locationId = locationId,
+        fieldType = fieldType.name,
+        source = source.name,
+        externalValue = externalValue?.toString() ?: "",
+        uberallValue = uberallValue?.toString(),
+        detectedAt = detectedAt
+    )
 }
