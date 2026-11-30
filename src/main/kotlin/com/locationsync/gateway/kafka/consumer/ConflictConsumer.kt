@@ -54,9 +54,12 @@ class ConflictConsumer(
             )
 
             // Resolve the conflict using the resolution engine
-            val decision = resolutionEngine.resolve(event.toConflict())
+            val conflict = event.toConflict()
+            val decision = resolutionEngine.resolve(conflict)
 
-            // Store the decision
+            // Persist the conflict first: resolution_decisions.conflict_id is a FK to conflicts(id).
+            // saveConflict is an upsert, so redelivered messages are safe.
+            dataStorage.saveConflict(conflict)
             dataStorage.saveDecision(decision)
 
             logger.info(

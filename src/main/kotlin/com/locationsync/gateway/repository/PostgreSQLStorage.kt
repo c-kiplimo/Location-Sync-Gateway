@@ -54,7 +54,7 @@ class PostgreSQLStorage(
                 INSERT INTO conflicts (
                     id, location_id, field_type, source,
                     external_value, uberall_value, detected_at
-                ) VALUES ($1, $2, $3::field_type_enum, $4::data_source_type, $5, $6, $7)
+                ) VALUES ($1, $2, $3::field_type_enum, $4::data_source_type, to_jsonb($5::text), to_jsonb($6::text), $7)
                 ON CONFLICT (id) DO UPDATE SET
                     location_id = EXCLUDED.location_id,
                     field_type = EXCLUDED.field_type,
@@ -104,7 +104,7 @@ class PostgreSQLStorage(
 
             val sql = """
                 SELECT id, location_id, field_type, source,
-                       external_value, uberall_value, detected_at
+                       external_value #>> '{}' AS external_value, uberall_value #>> '{}' AS uberall_value, detected_at
                 FROM conflicts
                 ORDER BY detected_at DESC
             """.trimIndent()
@@ -137,7 +137,7 @@ class PostgreSQLStorage(
 
             val sql = """
                 SELECT id, location_id, field_type, source,
-                       external_value, uberall_value, detected_at
+                       external_value #>> '{}' AS external_value, uberall_value #>> '{}' AS uberall_value, detected_at
                 FROM conflicts
                 WHERE location_id = $1
                 ORDER BY detected_at DESC
@@ -175,7 +175,7 @@ class PostgreSQLStorage(
 
             val sql = """
                 SELECT c.id, c.location_id, c.field_type, c.source,
-                       c.external_value, c.uberall_value, c.detected_at
+                       c.external_value #>> '{}' AS external_value, c.uberall_value #>> '{}' AS uberall_value, c.detected_at
                 FROM conflicts c
                 INNER JOIN resolution_decisions rd ON c.id = rd.conflict_id
                 WHERE rd.outcome = $1::resolution_outcome_type
