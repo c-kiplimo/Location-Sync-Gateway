@@ -4,6 +4,7 @@ import com.locationsync.gateway.model.Conflict
 import com.locationsync.gateway.model.ResolutionDecision
 import com.locationsync.gateway.model.ResolutionOutcome
 import com.locationsync.gateway.repository.DataStorage
+import io.micronaut.context.annotation.Requires
 import jakarta.inject.Singleton
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -15,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Use PostgreSQLStorage for production deployments.
  */
 @Singleton
+@Requires(property = "storage.type", value = "in-memory")
 class InMemoryStorage : DataStorage {
 
     private val conflicts = ConcurrentHashMap<UUID, Conflict>()

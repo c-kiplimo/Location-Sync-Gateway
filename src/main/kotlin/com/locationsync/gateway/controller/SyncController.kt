@@ -5,7 +5,7 @@ import com.locationsync.gateway.model.ResolutionDecision
 import com.locationsync.gateway.model.ResolutionOutcome
 import com.locationsync.gateway.service.SyncResult
 import com.locationsync.gateway.service.SyncService
-import com.locationsync.gateway.storage.InMemoryStorage
+import com.locationsync.gateway.repository.DataStorage
 import io.micronaut.http.annotation.*
 import java.util.UUID
 
@@ -15,7 +15,7 @@ import java.util.UUID
 @Controller("/api/v1")
 class SyncController(
     private val syncService: SyncService,
-    private val storage: InMemoryStorage
+    private val storage: DataStorage
 ) {
 
     /**
