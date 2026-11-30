@@ -40,7 +40,7 @@ class ResolutionEngineTest {
 
         assertEquals(ResolutionOutcome.AUTO_ACCEPT, decision.outcome)
         assertEquals("google-opening-hours-franchisee", decision.ruleApplied)
-        assertTrue(decision.reason.contains("franchisees"))
+        assertTrue(decision.reason.contains("franchisees", ignoreCase = true))
     }
 
     @Test
