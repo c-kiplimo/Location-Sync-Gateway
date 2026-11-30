@@ -2,10 +2,11 @@ package com.locationsync.gateway.kafka.event
 
 import com.locationsync.gateway.model.enums.DataSource
 import com.locationsync.gateway.util.TestFixtures
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotBeBlank
-import io.micronaut.serde.ObjectMapper
+import io.micronaut.json.JsonMapper
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import jakarta.inject.Inject
 import org.junit.jupiter.api.DisplayName
@@ -18,7 +19,7 @@ import java.time.Instant
 class LocationSnapshotEventTest {
 
     @Inject
-    lateinit var objectMapper: ObjectMapper
+    lateinit var objectMapper: JsonMapper
 
     @Nested
     @DisplayName("Event Creation")
@@ -236,7 +237,7 @@ class LocationSnapshotEventTest {
 
             // Then
             // Distance between Nairobi and Mombasa is ~440km
-            distance shouldBe 440.0 // Approximate
+            distance shouldBe (440.0 plusOrMinus 5.0) // Nairobi-Mombasa great-circle distance
         }
 
         @Test

@@ -74,8 +74,12 @@ class ConflictDetectionService(
         // Step 4: Field-level comparison
         val fieldsToCompare = extractFieldsForComparison(event.payload)
 
+        // Only fields Uberall actually holds are compared: a field Uberall does not manage is not a
+        // conflict, but a value Uberall has and the external source dropped (null) is one.
         for ((fieldType, externalValue) in fieldsToCompare) {
-            val uberallValue = uberallData[fieldType.name.lowercase()]
+            val key = uberallKey(fieldType)
+            if (!uberallData.containsKey(key)) continue
+            val uberallValue = uberallData[key]
 
             // Skip if values match
             if (valuesMatch(externalValue, uberallValue)) {
@@ -121,20 +125,23 @@ class ConflictDetectionService(
     /**
      * Extract fields for comparison from snapshot payload.
      */
-    private fun extractFieldsForComparison(payload: com.locationsync.gateway.kafka.event.SnapshotPayload): Map<FieldType, Any> {
-        val fields = mutableMapOf<FieldType, Any>()
+    private fun extractFieldsForComparison(payload: com.locationsync.gateway.kafka.event.SnapshotPayload): Map<FieldType, Any?> =
+        mapOf(
+            FieldType.PHONE to payload.phone,
+            FieldType.OPENING_HOURS to payload.openingHours,
+            FieldType.COORDINATES to payload.coordinates,
+            FieldType.CATEGORIES to payload.categories,
+            FieldType.ADDRESS to payload.address,
+            FieldType.WEBSITE to payload.website,
+            FieldType.DESCRIPTION to payload.description,
+            FieldType.TEMPORARY_CLOSURE to payload.temporaryClosure
+        )
 
-        payload.phone?.let { fields[FieldType.PHONE] = it }
-        payload.openingHours?.let { fields[FieldType.OPENING_HOURS] = it }
-        payload.coordinates?.let { fields[FieldType.COORDINATES] = it }
-        payload.categories?.let { fields[FieldType.CATEGORIES] = it }
-        payload.address?.let { fields[FieldType.ADDRESS] = it }
-        payload.website?.let { fields[FieldType.WEBSITE] = it }
-        payload.description?.let { fields[FieldType.DESCRIPTION] = it }
-        payload.temporaryClosure?.let { fields[FieldType.TEMPORARY_CLOSURE] = it }
-
-        return fields
-    }
+    /** Uberall payload key for a field: camelCase of the enum name (OPENING_HOURS -> openingHours). */
+    private fun uberallKey(fieldType: FieldType): String =
+        fieldType.name.lowercase().split('_').let { parts ->
+            parts.first() + parts.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) }
+        }
 
     /**
      * Check if two values match (considering type differences).
@@ -148,6 +155,10 @@ class ConflictDetectionService(
             value1 is String && value2 is String -> {
                 normalizeString(value1) == normalizeString(value2)
             }
+            // Lists such as categories are unordered sets of labels
+            value1 is Collection<*> && value2 is Collection<*> -> {
+                normalizeCollection(value1) == normalizeCollection(value2)
+            }
             else -> value1 == value2
         }
     }
@@ -158,6 +169,9 @@ class ConflictDetectionService(
     private fun normalizeString(value: String): String {
         return value.trim().lowercase()
     }
+
+    private fun normalizeCollection(values: Collection<*>): Set<Any?> =
+        values.map { if (it is String) normalizeString(it) else it }.toSet()
 
     /**
      * Calculate confidence score for the conflict.
@@ -170,10 +184,9 @@ class ConflictDetectionService(
     ): Double {
         var confidence = 1.0
 
-        // Reduce confidence if quality is low
-        if (qualityScore != null && qualityScore.overallScore < 80) {
-            val qualityFactor = qualityScore.overallScore / 100.0
-            confidence *= qualityFactor
+        // Confidence scales with data quality (a score of 95 gives a 0.95 factor)
+        if (qualityScore != null) {
+            confidence *= qualityScore.overallScore / 100.0
         }
 
         // Adjust confidence based on source authority for specific fields

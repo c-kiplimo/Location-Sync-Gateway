@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.UUID
+import kotlinx.coroutines.runBlocking
 
 class InMemoryStorageTest {
 
@@ -18,7 +19,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should store and retrieve conflicts`() {
+    fun `should store and retrieve conflicts`() = runBlocking<Unit> {
         val conflict = Conflict(
             locationId = 123L,
             fieldType = "PHONE",
@@ -35,7 +36,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should filter conflicts by location ID`() {
+    fun `should filter conflicts by location ID`() = runBlocking<Unit> {
         val conflict1 = Conflict(
             locationId = 123L,
             fieldType = "PHONE",
@@ -61,7 +62,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should store and retrieve decisions`() {
+    fun `should store and retrieve decisions`() = runBlocking<Unit> {
         val conflictId = UUID.randomUUID()
         val decision = ResolutionDecision(
             conflictId = conflictId,
@@ -82,7 +83,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should retrieve decision by conflict ID`() {
+    fun `should retrieve decision by conflict ID`() = runBlocking<Unit> {
         val conflictId = UUID.randomUUID()
         val decision = ResolutionDecision(
             conflictId = conflictId,
@@ -103,7 +104,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should filter conflicts by outcome`() {
+    fun `should filter conflicts by outcome`() = runBlocking<Unit> {
         val conflict = Conflict(
             locationId = 123L,
             fieldType = "CATEGORIES",
@@ -133,7 +134,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `clear should remove all data`() {
+    fun `clear should remove all data`() = runBlocking<Unit> {
         val conflict = Conflict(
             locationId = 123L,
             fieldType = "PHONE",

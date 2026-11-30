@@ -5,7 +5,7 @@ import com.locationsync.gateway.model.ResolutionDecision
 import com.locationsync.gateway.model.ResolutionOutcome
 import com.locationsync.gateway.service.SyncResult
 import com.locationsync.gateway.service.SyncService
-import com.locationsync.gateway.storage.InMemoryStorage
+import com.locationsync.gateway.repository.DataStorage
 import io.micronaut.http.annotation.*
 import java.util.UUID
 
@@ -15,7 +15,7 @@ import java.util.UUID
 @Controller("/api/v1")
 class SyncController(
     private val syncService: SyncService,
-    private val storage: InMemoryStorage
+    private val storage: DataStorage
 ) {
 
     /**
@@ -36,7 +36,7 @@ class SyncController(
      * Example: GET /api/v1/conflicts
      */
     @Get("/conflicts")
-    fun getAllConflicts(): List<Conflict> {
+    suspend fun getAllConflicts(): List<Conflict> {
         return storage.getAllConflicts()
     }
 
@@ -46,7 +46,7 @@ class SyncController(
      * Example: GET /api/v1/conflicts/location/1001
      */
     @Get("/conflicts/location/{locationId}")
-    fun getConflictsByLocation(@PathVariable locationId: Long): List<Conflict> {
+    suspend fun getConflictsByLocation(@PathVariable locationId: Long): List<Conflict> {
         return storage.getConflictsByLocationId(locationId)
     }
 
@@ -56,7 +56,7 @@ class SyncController(
      * Example: GET /api/v1/conflicts/flagged
      */
     @Get("/conflicts/flagged")
-    fun getFlaggedConflicts(): List<Conflict> {
+    suspend fun getFlaggedConflicts(): List<Conflict> {
         return storage.getConflictsByOutcome(ResolutionOutcome.FLAG_FOR_REVIEW)
     }
 
@@ -66,7 +66,7 @@ class SyncController(
      * Example: GET /api/v1/decisions
      */
     @Get("/decisions")
-    fun getAllDecisions(): List<ResolutionDecision> {
+    suspend fun getAllDecisions(): List<ResolutionDecision> {
         return storage.getAllDecisions()
     }
 
@@ -76,7 +76,7 @@ class SyncController(
      * Example: GET /api/v1/decisions/conflict/{conflictId}
      */
     @Get("/decisions/conflict/{conflictId}")
-    fun getDecisionByConflict(@PathVariable conflictId: UUID): ResolutionDecision? {
+    suspend fun getDecisionByConflict(@PathVariable conflictId: UUID): ResolutionDecision? {
         return storage.getDecisionByConflictId(conflictId)
     }
 

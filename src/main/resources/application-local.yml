@@ -4,6 +4,9 @@ micronaut:
     name: location-sync-gateway
   server:
     port: 8080
+  # Tracing disabled for local
+  tracing:
+    enabled: false
 
 # PostgreSQL (local installation)
 datasources:
@@ -60,8 +63,3 @@ logger:
     com.locationsync.gateway: DEBUG
     io.micronaut.http: INFO
     org.apache.kafka: WARN
-
-# Tracing disabled for local
-micronaut:
-  tracing:
-    enabled: false

@@ -29,7 +29,11 @@ data class LocationSnapshotEvent(
     /** Metadata for additional context */
     val metadata: Map<String, String> = emptyMap()
 ) {
-    fun toKey(): String = "${payload.locationId}:${source.name}"
+    /**
+     * Partition by location only, so every source's snapshots for one location land on the same
+     * partition and are compared against Uberall in order.
+     */
+    fun toKey(): String = payload.locationId.toString()
 }
 
 /**

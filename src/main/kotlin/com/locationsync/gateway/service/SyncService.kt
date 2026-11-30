@@ -1,7 +1,7 @@
 package com.locationsync.gateway.service
 
 import com.locationsync.gateway.connector.LocationConnector
-import com.locationsync.gateway.storage.InMemoryStorage
+import com.locationsync.gateway.repository.DataStorage
 import jakarta.inject.Singleton
 import org.slf4j.LoggerFactory
 
@@ -13,7 +13,7 @@ class SyncService(
     private val connectors: List<LocationConnector>,
     private val conflictDetector: ConflictDetector,
     private val resolutionEngine: ResolutionEngine,
-    private val storage: InMemoryStorage,
+    private val storage: DataStorage,
     private val mockUberallData: MockUberallDataService
 ) {
 

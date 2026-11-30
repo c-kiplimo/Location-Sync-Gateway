@@ -6,6 +6,10 @@ micronaut:
     cors:
       enabled: true
 
+  # micronaut-security is on the classpath and enabled by default; opt in explicitly
+  security:
+    enabled: ${SECURITY_ENABLED:false}
+
   # Metrics and health
   metrics:
     enabled: true
@@ -26,6 +30,11 @@ micronaut:
         agentHost: ${JAEGER_HOST:localhost}
         agentPort: 6831
 
+# Micronaut omits empty/null fields by default, which breaks Kafka round-trips for
+# non-null Kotlin params such as QualityScore.issues = []. Always write every field.
+jackson:
+  serialization-inclusion: always
+
 netty:
   default:
     allocator:
@@ -40,11 +49,20 @@ datasources:
     password: ${DB_PASSWORD:smartcode}
     dialect: POSTGRES
     schema-generate: NONE  # Use Flyway for migrations
-    maximum-pool-size: 50
-    minimum-idle: 10
+    maximum-pool-size: ${DB_POOL_MAX:5}
+    minimum-idle: 1
     connection-timeout: 30000
     idle-timeout: 600000
     max-lifetime: 1800000
+
+# R2DBC (reactive) connection used by PostgreSQLStorage
+r2dbc:
+  datasources:
+    default:
+      url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:location_sync_gateway}
+      username: ${DB_USER:postgres}
+      password: ${DB_PASSWORD:smartcode}
+      dialect: POSTGRES
 
 # Flyway migrations
 flyway:
@@ -58,12 +76,16 @@ flyway:
 
 # Kafka configuration
 kafka:
+  # Consumers are on by default; set KAFKA_ENABLED=false to run the API without Kafka listeners
+  enabled: ${KAFKA_ENABLED:true}
   bootstrap:
-    servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    servers: ${KAFKA_BOOTSTRAP_SERVERS:`localhost:9092`}
+  health:
+    enabled: false
 
   producers:
     default:
-      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:`localhost:9092`}
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: io.micronaut.kafka.serdes.JsonSerializer
       acks: all
@@ -76,12 +98,11 @@ kafka:
 
   consumers:
     default:
-      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:`localhost:9092`}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: io.micronaut.kafka.serdes.JsonDeserializer
       group-id: location-sync-gateway-consumer-group
       auto-offset-reset: earliest
-      enable-auto-commit: false
       max-poll-records: 500
       session-timeout-ms: 30000
       heartbeat-interval-ms: 10000
@@ -109,7 +130,7 @@ external-apis:
 
   uberall:
     api:
-      base-url: ${UBERALL_API_BASE_URL:https://uberall.com/api}
+      base-url: ${UBERALL_API_BASE_URL:`https://uberall.com/api`}
       private-key: ${UBERALL_PRIVATE_KEY:}
       timeout: 30s
 
@@ -159,11 +180,6 @@ endpoints:
     enabled: true
     sensitive: false
 
-# Disable Kafka health indicator
-kafka:
-  health:
-    enabled: false
-
 # Application-specific
 location-sync-gateway:
   quality:
@@ -175,3 +191,6 @@ location-sync-gateway:
     enabled: ${ML_PREDICTION_ENABLED:false}
   llm-explanations:
     enabled: ${LLM_EXPLANATIONS_ENABLED:false}
+  executor:
+    parallel-updates: ${EXECUTOR_PARALLEL_UPDATES:true}
+    batch-size: ${EXECUTOR_BATCH_SIZE:50}
