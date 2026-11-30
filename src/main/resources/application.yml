@@ -76,12 +76,16 @@ flyway:
 
 # Kafka configuration
 kafka:
+  # Consumers are on by default; set KAFKA_ENABLED=false to run the API without Kafka listeners
+  enabled: ${KAFKA_ENABLED:true}
   bootstrap:
-    servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    servers: ${KAFKA_BOOTSTRAP_SERVERS:`localhost:9092`}
+  health:
+    enabled: false
 
   producers:
     default:
-      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:`localhost:9092`}
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: io.micronaut.kafka.serdes.JsonSerializer
       acks: all
@@ -94,12 +98,11 @@ kafka:
 
   consumers:
     default:
-      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+      bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:`localhost:9092`}
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: io.micronaut.kafka.serdes.JsonDeserializer
       group-id: location-sync-gateway-consumer-group
       auto-offset-reset: earliest
-      enable-auto-commit: false
       max-poll-records: 500
       session-timeout-ms: 30000
       heartbeat-interval-ms: 10000
@@ -176,11 +179,6 @@ endpoints:
   prometheus:
     enabled: true
     sensitive: false
-
-# Disable Kafka health indicator
-kafka:
-  health:
-    enabled: false
 
 # Application-specific
 location-sync-gateway:
