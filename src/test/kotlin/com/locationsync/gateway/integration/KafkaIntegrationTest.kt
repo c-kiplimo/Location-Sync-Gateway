@@ -17,12 +17,20 @@ import jakarta.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.apache.kafka.clients.consumer.ConsumerConfig
+import org.apache.kafka.clients.consumer.KafkaConsumer
+import org.apache.kafka.clients.producer.KafkaProducer
+import org.apache.kafka.clients.producer.ProducerConfig
+import org.apache.kafka.clients.producer.ProducerRecord
+import org.apache.kafka.common.serialization.StringDeserializer
+import org.apache.kafka.common.serialization.StringSerializer
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.testcontainers.containers.KafkaContainer
 import org.testcontainers.utility.DockerImageName
+import java.time.Duration
 import java.time.Instant
 
 /**
@@ -77,6 +85,36 @@ class KafkaIntegrationTest : TestPropertyProvider {
         )
 
         awaitDecision(locationId = 1004L, fieldType = "PHONE").outcome shouldBe ResolutionOutcome.AUTO_REVERT
+    }
+
+    @Test
+    fun `malformed snapshot is routed to the DLQ with its raw payload`() {
+        val badPayload = "{not valid json ${System.nanoTime()}"
+        KafkaProducer<String, String>(
+            mapOf<String, Any>(
+                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG to kafka.bootstrapServers,
+                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG to StringSerializer::class.java,
+                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG to StringSerializer::class.java
+            )
+        ).use { it.send(ProducerRecord("location.snapshots", "bad-1", badPayload)).get() }
+
+        KafkaConsumer<String, String>(
+            mapOf<String, Any>(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG to kafka.bootstrapServers,
+                ConsumerConfig.GROUP_ID_CONFIG to "dlq-test-${System.nanoTime()}",
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG to "earliest",
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG to StringDeserializer::class.java,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG to StringDeserializer::class.java
+            )
+        ).use { consumer ->
+            consumer.subscribe(listOf("location.snapshots.dlq"))
+            val deadline = System.currentTimeMillis() + 30_000
+            var found = false
+            while (!found && System.currentTimeMillis() < deadline) {
+                found = consumer.poll(Duration.ofMillis(500)).any { it.value().contains(badPayload.substring(1)) }
+            }
+            found shouldBe true
+        }
     }
 
     @Test
