@@ -206,7 +206,7 @@ class OpeningHoursValidator {
                     severity = Severity.MEDIUM
                 )
             )
-            return 10 // Partial score since not all businesses need hours
+            return 0 // Matches the AI service scorer: no hours, no points
         }
 
         var score = 20

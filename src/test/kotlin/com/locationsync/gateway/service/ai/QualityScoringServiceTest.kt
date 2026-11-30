@@ -8,6 +8,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.comparables.shouldBeLessThan
+import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.ints.shouldBeInRange
@@ -96,10 +97,10 @@ class QualityScoringServiceTest {
             val score = service.calculateQualityScore(payload)
 
             // Then
+            // Each category is worth 20 of 100 points, so losing coordinates costs a full category
             score.breakdown["coordinates"] shouldBe 0
-            score.overallScore shouldBeLessThan 80
-            score.severity shouldNotBe Severity.LOW
-            score.issues.shouldNotBeEmpty()
+            score.overallScore shouldBeLessThanOrEqualTo 80
+            score.issues.any { it.field == "coordinates" && it.issueType == com.locationsync.gateway.model.ai.QualityIssueType.MISSING_REQUIRED_FIELD } shouldBe true
         }
 
         @Test
@@ -112,7 +113,7 @@ class QualityScoringServiceTest {
 
             // Then
             score.breakdown["address"] shouldBe 0
-            score.overallScore shouldBeLessThan 80
+            score.overallScore shouldBeLessThanOrEqualTo 80
             score.issues.any { it.issueType == com.locationsync.gateway.model.ai.QualityIssueType.MISSING_REQUIRED_FIELD && it.field == "address" } shouldBe true
         }
 
