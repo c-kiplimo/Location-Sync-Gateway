@@ -30,6 +30,11 @@ micronaut:
         agentHost: ${JAEGER_HOST:localhost}
         agentPort: 6831
 
+# Micronaut omits empty/null fields by default, which breaks Kafka round-trips for
+# non-null Kotlin params such as QualityScore.issues = []. Always write every field.
+jackson:
+  serialization-inclusion: always
+
 netty:
   default:
     allocator:
