@@ -84,7 +84,7 @@ class PostgreSQLStorage(
 
                     Mono.from(statement.execute())
                         .flatMap { result -> Mono.from(result.rowsUpdated) }
-                        .doFinally { connection.close() }
+                        .doFinally { Mono.from(connection.close()).subscribe() }
                 }
                 .awaitSingle()
 
@@ -115,7 +115,7 @@ class PostgreSQLStorage(
                         .flatMap { result ->
                             result.map { row, _ -> mapRowToConflict(row) }
                         }
-                        .doFinally { connection.close() }
+                        .doFinally { Mono.from(connection.close()).subscribe() }
                 }
                 .collectList()
                 .awaitSingle()
@@ -151,7 +151,7 @@ class PostgreSQLStorage(
                         .flatMap { result ->
                             result.map { row, _ -> mapRowToConflict(row) }
                         }
-                        .doFinally { connection.close() }
+                        .doFinally { Mono.from(connection.close()).subscribe() }
                 }
                 .collectList()
                 .awaitSingle()
@@ -190,7 +190,7 @@ class PostgreSQLStorage(
                         .flatMap { result ->
                             result.map { row, _ -> mapRowToConflict(row) }
                         }
-                        .doFinally { connection.close() }
+                        .doFinally { Mono.from(connection.close()).subscribe() }
                 }
                 .collectList()
                 .awaitSingle()
@@ -250,7 +250,7 @@ class PostgreSQLStorage(
 
                     Mono.from(statement.execute())
                         .flatMap { result -> Mono.from(result.rowsUpdated) }
-                        .doFinally { connection.close() }
+                        .doFinally { Mono.from(connection.close()).subscribe() }
                 }
                 .awaitSingle()
 
@@ -281,7 +281,7 @@ class PostgreSQLStorage(
                         .flatMap { result ->
                             result.map { row, _ -> mapRowToDecision(row) }
                         }
-                        .doFinally { connection.close() }
+                        .doFinally { Mono.from(connection.close()).subscribe() }
                 }
                 .collectList()
                 .awaitSingle()
@@ -317,7 +317,7 @@ class PostgreSQLStorage(
                         .flatMap { result ->
                             result.map { row, _ -> mapRowToDecision(row) }
                         }
-                        .doFinally { connection.close() }
+                        .doFinally { Mono.from(connection.close()).subscribe() }
                 }
                 .next()
                 .awaitSingleOrNull()
@@ -353,7 +353,7 @@ class PostgreSQLStorage(
                 .flatMap { connection ->
                     Mono.from(connection.createStatement(sql).execute())
                         .flatMap { result -> Mono.from(result.rowsUpdated) }
-                        .doFinally { connection.close() }
+                        .doFinally { Mono.from(connection.close()).subscribe() }
                 }
                 .awaitSingle()
 
