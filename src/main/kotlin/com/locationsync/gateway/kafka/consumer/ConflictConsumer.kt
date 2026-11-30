@@ -4,12 +4,13 @@ import com.locationsync.gateway.kafka.event.ConflictDetectedEvent
 import com.locationsync.gateway.model.ResolutionOutcome
 import com.locationsync.gateway.repository.DataStorage
 import com.locationsync.gateway.service.ResolutionEngine
-import io.micronaut.configuration.kafka.annotation.KafkaKey
 import io.micronaut.configuration.kafka.annotation.KafkaListener
 import io.micronaut.configuration.kafka.annotation.OffsetReset
 import io.micronaut.configuration.kafka.annotation.Topic
+import io.micronaut.context.annotation.Property
 import io.micronaut.context.annotation.Requires
 import kotlinx.coroutines.runBlocking
+import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.slf4j.LoggerFactory
 
@@ -22,7 +23,18 @@ import org.slf4j.LoggerFactory
 @KafkaListener(
     groupId = "location-sync-gateway-conflict-consumer",
     offsetReset = OffsetReset.EARLIEST,
-    clientId = "conflict-consumer-\${random.uuid}"
+    clientId = "conflict-consumer-\${random.uuid}",
+    // Raw JSON in, parsed by KafkaErrorHandler, so malformed messages reach the DLQ with their payload
+    properties = [
+        Property(
+            name = ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
+            value = "org.apache.kafka.common.serialization.StringDeserializer"
+        ),
+        Property(
+            name = ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
+            value = "org.apache.kafka.common.serialization.StringDeserializer"
+        )
+    ]
 )
 @Requires(property = "kafka.enabled", value = "true", defaultValue = "false")
 class ConflictConsumer(
@@ -33,84 +45,42 @@ class ConflictConsumer(
     private val logger = LoggerFactory.getLogger(javaClass)
 
     @Topic("location.conflicts")
-    fun receiveConflict(
-        @KafkaKey key: String,
-        event: ConflictDetectedEvent,
-        record: ConsumerRecord<String, ConflictDetectedEvent>
-    ) = runBlocking {
-        val startTime = System.currentTimeMillis()
-        val offset = record.offset()
-        val partition = record.partition()
-
-        try {
-            logger.info(
-                "Processing conflict event: conflictId={}, locationId={}, fieldType={}, source={}, partition={}, offset={}",
-                event.conflictId,
-                event.locationId,
-                event.fieldType,
-                event.source,
-                partition,
-                offset
-            )
-
-            // Resolve the conflict using the resolution engine
-            val conflict = event.toConflict()
-            val decision = resolutionEngine.resolve(conflict)
-
-            // Persist the conflict first: resolution_decisions.conflict_id is a FK to conflicts(id).
-            // saveConflict is an upsert, so redelivered messages are safe.
-            dataStorage.saveConflict(conflict)
-            dataStorage.saveDecision(decision)
-
-            logger.info(
-                "Conflict resolved: conflictId={}, outcome={}, reason={}",
-                event.conflictId,
-                decision.outcome,
-                decision.reason
-            )
-
-            // Execute the resolution based on outcome
-            when (decision.outcome) {
-                ResolutionOutcome.AUTO_ACCEPT -> {
-                    executeAutoAccept(event, decision.reason)
-                }
-                ResolutionOutcome.AUTO_REVERT -> {
-                    executeAutoRevert(event, decision.reason)
-                }
-                ResolutionOutcome.FLAG_FOR_REVIEW -> {
-                    flagForReview(event, decision.reason)
-                }
-            }
-
-            val duration = System.currentTimeMillis() - startTime
-            logger.info(
-                "Completed conflict processing: conflictId={}, outcome={}, duration={}ms",
-                event.conflictId,
-                decision.outcome,
-                duration
-            )
-
-            // Clear retry tracking on success
-            errorHandler.clearRetryTracking(partition, offset)
-
-        } catch (e: Exception) {
-            logger.error(
-                "Error processing conflict event: conflictId={}, locationId={}, partition={}, offset={}",
-                event.conflictId,
-                event.locationId,
-                partition,
-                offset,
-                e
-            )
-
-            // Handle error with retry logic and DLQ
-            val shouldRetry = errorHandler.handleConflictError(record, e)
-
-            if (shouldRetry) {
-                throw e // Causes Kafka to retry
-            }
-            // If not retrying, error was sent to DLQ, continue processing next message
+    fun receiveConflict(record: ConsumerRecord<String, String>) = runBlocking<Unit> {
+        errorHandler.process(record, ConflictDetectedEvent::class.java) { event ->
+            handleConflict(event, record.partition(), record.offset())
         }
+    }
+
+    private suspend fun handleConflict(event: ConflictDetectedEvent, partition: Int, offset: Long) {
+        val startTime = System.currentTimeMillis()
+        logger.info(
+            "Processing conflict event: conflictId={}, locationId={}, fieldType={}, source={}, partition={}, offset={}",
+            event.conflictId, event.locationId, event.fieldType, event.source, partition, offset
+        )
+
+        val conflict = event.toConflict()
+        val decision = resolutionEngine.resolve(conflict)
+
+        // Persist the conflict first: resolution_decisions.conflict_id is a FK to conflicts(id).
+        // saveConflict is an upsert, so redelivered messages are safe.
+        dataStorage.saveConflict(conflict)
+        dataStorage.saveDecision(decision)
+
+        logger.info(
+            "Conflict resolved: conflictId={}, outcome={}, reason={}",
+            event.conflictId, decision.outcome, decision.reason
+        )
+
+        when (decision.outcome) {
+            ResolutionOutcome.AUTO_ACCEPT -> executeAutoAccept(event, decision.reason)
+            ResolutionOutcome.AUTO_REVERT -> executeAutoRevert(event, decision.reason)
+            ResolutionOutcome.FLAG_FOR_REVIEW -> flagForReview(event, decision.reason)
+        }
+
+        logger.info(
+            "Completed conflict processing: conflictId={}, outcome={}, duration={}ms",
+            event.conflictId, decision.outcome, System.currentTimeMillis() - startTime
+        )
     }
 
     /**

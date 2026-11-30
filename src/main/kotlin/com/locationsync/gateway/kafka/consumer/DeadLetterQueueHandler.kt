@@ -49,7 +49,7 @@ data class FailedMessageEnvelope(
 )
 
 /**
- * Service for handling dead letter queue operations.
+ * Sends failed messages to the DLQ topic matching their source topic.
  */
 @Singleton
 class DeadLetterQueueHandler(
@@ -58,82 +58,40 @@ class DeadLetterQueueHandler(
     private val logger = LoggerFactory.getLogger(javaClass)
 
     /**
-     * Send a failed snapshot message to DLQ.
+     * Send a failed record to its DLQ, keeping the raw payload so it can be inspected and replayed.
      */
-    fun sendSnapshotToDLQ(
-        record: ConsumerRecord<String, *>,
-        error: Exception,
-        attemptCount: Int
-    ) {
+    fun send(record: ConsumerRecord<String, *>, error: Throwable, attemptCount: Int) {
+        val key = record.key() ?: "null"
         try {
             val envelope = FailedMessageEnvelope(
-                originalMessage = record.value().toString(),
-                originalKey = record.key() ?: "null",
+                originalMessage = record.value()?.toString() ?: "",
+                originalKey = key,
                 originalTopic = record.topic(),
                 originalPartition = record.partition(),
                 originalOffset = record.offset(),
-                errorMessage = error.message ?: "Unknown error",
+                errorMessage = error.message ?: error.javaClass.name,
                 errorStackTrace = error.stackTraceToString(),
                 attemptCount = attemptCount
             )
 
-            dlqProducer.sendSnapshotToDLQ(record.key() ?: "null", envelope)
+            when (record.topic()) {
+                CONFLICTS_TOPIC -> dlqProducer.sendConflictToDLQ(key, envelope)
+                else -> dlqProducer.sendSnapshotToDLQ(key, envelope)
+            }
 
             logger.warn(
                 "Sent message to DLQ: topic={}, partition={}, offset={}, attempts={}, error={}",
-                record.topic(),
-                record.partition(),
-                record.offset(),
-                attemptCount,
-                error.message
+                record.topic(), record.partition(), record.offset(), attemptCount, error.message
             )
         } catch (dlqError: Exception) {
             logger.error(
                 "CRITICAL: Failed to send message to DLQ! Original error: {}, DLQ error: {}",
-                error.message,
-                dlqError.message,
-                dlqError
+                error.message, dlqError.message, dlqError
             )
         }
     }
 
-    /**
-     * Send a failed conflict message to DLQ.
-     */
-    fun sendConflictToDLQ(
-        record: ConsumerRecord<String, *>,
-        error: Exception,
-        attemptCount: Int
-    ) {
-        try {
-            val envelope = FailedMessageEnvelope(
-                originalMessage = record.value().toString(),
-                originalKey = record.key() ?: "null",
-                originalTopic = record.topic(),
-                originalPartition = record.partition(),
-                originalOffset = record.offset(),
-                errorMessage = error.message ?: "Unknown error",
-                errorStackTrace = error.stackTraceToString(),
-                attemptCount = attemptCount
-            )
-
-            dlqProducer.sendConflictToDLQ(record.key() ?: "null", envelope)
-
-            logger.warn(
-                "Sent conflict message to DLQ: topic={}, partition={}, offset={}, attempts={}, error={}",
-                record.topic(),
-                record.partition(),
-                record.offset(),
-                attemptCount,
-                error.message
-            )
-        } catch (dlqError: Exception) {
-            logger.error(
-                "CRITICAL: Failed to send conflict message to DLQ! Original error: {}, DLQ error: {}",
-                error.message,
-                dlqError.message,
-                dlqError
-            )
-        }
+    private companion object {
+        const val CONFLICTS_TOPIC = "location.conflicts"
     }
 }

@@ -1,133 +1,90 @@
 package com.locationsync.gateway.kafka.consumer
 
+import io.micronaut.json.JsonMapper
 import jakarta.inject.Singleton
+import kotlinx.coroutines.delay
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.slf4j.LoggerFactory
 
 /**
- * Centralized error handling for Kafka consumers.
+ * Centralized error handling for Kafka consumers: parsing, in-process retries and DLQ.
  *
- * Provides retry logic and dead-letter queue integration.
+ * Consumers receive the raw JSON string and hand it to [process]. Retries happen here rather
+ * than by rethrowing, because a rethrown exception is only logged by Micronaut and the record is
+ * skipped, so a "retry by throwing" never re-delivers the message.
+ *
+ * - Malformed JSON is not retryable and goes straight to the DLQ with the original payload.
+ * - Retryable processing errors are retried up to [MAX_ATTEMPTS] times with linear backoff.
+ * - Non-retryable errors, or retryable ones that exhaust their attempts, go to the DLQ.
  */
 @Singleton
 class KafkaErrorHandler(
-    private val dlqHandler: DeadLetterQueueHandler
+    private val dlqHandler: DeadLetterQueueHandler,
+    private val jsonMapper: JsonMapper
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
-    // Track retry attempts per message (partition:offset -> attempt count)
-    private val retryAttempts = mutableMapOf<String, Int>()
-    private val maxRetries = 3
-
     /**
-     * Handle error for snapshot consumer.
+     * Parse [record] as [type] and run [handler] on it with retries.
      *
-     * @return true if should retry, false if should send to DLQ
+     * @return true if the record was processed, false if it was sent to the DLQ.
      */
-    fun handleSnapshotError(
-        record: ConsumerRecord<String, *>,
-        error: Exception
+    suspend fun <T> process(
+        record: ConsumerRecord<String, String>,
+        type: Class<T>,
+        handler: suspend (T) -> Unit
     ): Boolean {
-        val messageKey = "${record.partition()}:${record.offset()}"
-        val attempts = retryAttempts.getOrDefault(messageKey, 0) + 1
-        retryAttempts[messageKey] = attempts
+        val event = try {
+            jsonMapper.readValue(record.value() ?: "", type)
+                ?: throw IllegalArgumentException("Record value is empty")
+        } catch (e: Exception) {
+            logger.warn(
+                "Malformed message, sending to DLQ: topic={}, partition={}, offset={}, error={}",
+                record.topic(), record.partition(), record.offset(), e.message
+            )
+            dlqHandler.send(record, e, attemptCount = 1)
+            return false
+        }
 
-        logger.error(
-            "Error processing snapshot (attempt $attempts/$maxRetries): topic={}, partition={}, offset={}, error={}",
-            record.topic(),
-            record.partition(),
-            record.offset(),
-            error.message,
-            error
-        )
-
-        return if (attempts < maxRetries) {
-            if (isRetryableError(error)) {
-                logger.info("Will retry snapshot processing: attempt $attempts/$maxRetries")
-                true // Retry
-            } else {
-                logger.warn("Non-retryable error detected, sending to DLQ immediately")
-                dlqHandler.sendSnapshotToDLQ(record, error, attempts)
-                retryAttempts.remove(messageKey)
-                false // Don't retry
+        for (attempt in 1..MAX_ATTEMPTS) {
+            try {
+                handler(event)
+                return true
+            } catch (e: Exception) {
+                val retryable = isRetryableError(e)
+                if (!retryable || attempt == MAX_ATTEMPTS) {
+                    logger.error(
+                        "Giving up on message after {} attempt(s) (retryable={}), sending to DLQ: " +
+                            "topic={}, partition={}, offset={}",
+                        attempt, retryable, record.topic(), record.partition(), record.offset(), e
+                    )
+                    dlqHandler.send(record, e, attempt)
+                    return false
+                }
+                logger.warn(
+                    "Processing failed (attempt {}/{}), retrying: topic={}, partition={}, offset={}, error={}",
+                    attempt, MAX_ATTEMPTS, record.topic(), record.partition(), record.offset(), e.message
+                )
+                delay(BACKOFF_MS * attempt)
             }
-        } else {
-            logger.warn("Max retries ($maxRetries) exceeded, sending to DLQ")
-            dlqHandler.sendSnapshotToDLQ(record, error, attempts)
-            retryAttempts.remove(messageKey)
-            false // Don't retry
         }
+        return false
     }
 
     /**
-     * Handle error for conflict consumer.
+     * Retryable: network issues, temporary unavailability, timeouts, unknown failures.
+     * Non-retryable: bad data that will fail the same way every time.
      */
-    fun handleConflictError(
-        record: ConsumerRecord<String, *>,
-        error: Exception
-    ): Boolean {
-        val messageKey = "${record.partition()}:${record.offset()}"
-        val attempts = retryAttempts.getOrDefault(messageKey, 0) + 1
-        retryAttempts[messageKey] = attempts
-
-        logger.error(
-            "Error processing conflict (attempt $attempts/$maxRetries): topic={}, partition={}, offset={}, error={}",
-            record.topic(),
-            record.partition(),
-            record.offset(),
-            error.message,
-            error
-        )
-
-        return if (attempts < maxRetries) {
-            if (isRetryableError(error)) {
-                logger.info("Will retry conflict processing: attempt $attempts/$maxRetries")
-                true // Retry
-            } else {
-                logger.warn("Non-retryable error detected, sending to DLQ immediately")
-                dlqHandler.sendConflictToDLQ(record, error, attempts)
-                retryAttempts.remove(messageKey)
-                false // Don't retry
-            }
-        } else {
-            logger.warn("Max retries ($maxRetries) exceeded, sending to DLQ")
-            dlqHandler.sendConflictToDLQ(record, error, attempts)
-            retryAttempts.remove(messageKey)
-            false // Don't retry
-        }
+    internal fun isRetryableError(error: Throwable): Boolean = when (error) {
+        is com.fasterxml.jackson.core.JsonProcessingException -> false
+        is io.micronaut.core.serialize.exceptions.SerializationException -> false
+        is IllegalArgumentException -> false
+        is NullPointerException -> false
+        else -> true
     }
 
-    /**
-     * Clear retry tracking for successfully processed message.
-     */
-    fun clearRetryTracking(partition: Int, offset: Long) {
-        val messageKey = "$partition:$offset"
-        retryAttempts.remove(messageKey)
-    }
-
-    /**
-     * Determine if error is retryable.
-     *
-     * Retryable: network issues, temporary unavailability, timeouts
-     * Non-retryable: parsing errors, validation errors, bad data
-     */
-    private fun isRetryableError(error: Exception): Boolean {
-        return when (error) {
-            is java.net.SocketException -> true
-            is java.net.SocketTimeoutException -> true
-            is java.io.IOException -> true
-            is org.apache.kafka.common.errors.TimeoutException -> true
-            is com.fasterxml.jackson.core.JsonParseException -> false
-            is IllegalArgumentException -> false
-            is NullPointerException -> false
-            else -> true // Default to retryable for unknown errors
-        }
-    }
-
-    /**
-     * Get current retry statistics for monitoring.
-     */
-    fun getRetryStatistics(): Map<String, Int> {
-        return retryAttempts.toMap()
+    companion object {
+        const val MAX_ATTEMPTS = 3
+        const val BACKOFF_MS = 200L
     }
 }
