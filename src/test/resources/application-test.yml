@@ -14,6 +14,10 @@ datasources:
     schema-generate: CREATE_DROP
     dialect: POSTGRES
 
+# Tests keep data in memory so they never touch a real database
+storage:
+  type: in-memory
+
 # Flyway disabled for unit tests (enabled for integration tests)
 flyway:
   datasources:

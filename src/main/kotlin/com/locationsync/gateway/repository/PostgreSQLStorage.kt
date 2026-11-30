@@ -6,6 +6,7 @@ import com.locationsync.gateway.model.ResolutionOutcome
 import io.r2dbc.spi.ConnectionFactory
 import io.r2dbc.spi.Row
 import io.r2dbc.spi.Statement
+import io.micronaut.context.annotation.Requires
 import jakarta.inject.Singleton
 import kotlinx.coroutines.reactive.awaitFirstOrNull
 import kotlinx.coroutines.reactive.awaitSingle
@@ -32,6 +33,7 @@ import java.util.UUID
  * Database schema is managed by Flyway migrations (see V1__create_initial_schema.sql).
  */
 @Singleton
+@Requires(property = "storage.type", value = "postgres", defaultValue = "postgres")
 class PostgreSQLStorage(
     private val connectionFactory: ConnectionFactory
 ) : DataStorage {
