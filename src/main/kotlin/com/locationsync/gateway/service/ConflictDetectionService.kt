@@ -184,10 +184,9 @@ class ConflictDetectionService(
     ): Double {
         var confidence = 1.0
 
-        // Reduce confidence if quality is low
-        if (qualityScore != null && qualityScore.overallScore < 80) {
-            val qualityFactor = qualityScore.overallScore / 100.0
-            confidence *= qualityFactor
+        // Confidence scales with data quality (a score of 95 gives a 0.95 factor)
+        if (qualityScore != null) {
+            confidence *= qualityScore.overallScore / 100.0
         }
 
         // Adjust confidence based on source authority for specific fields
