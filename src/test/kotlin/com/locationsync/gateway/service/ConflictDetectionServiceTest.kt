@@ -429,15 +429,15 @@ class ConflictDetectionServiceTest {
             val uberallData = mapOf("phone" to "+254712345678")
 
             coEvery { uberallDataService.getLocationData(any()) } coAnswers {
-                kotlinx.coroutines.delay(100)
+                kotlinx.coroutines.delay(300)
                 uberallData
             }
             coEvery { qualityScoringService.calculateQualityScore(any()) } coAnswers {
-                kotlinx.coroutines.delay(100)
+                kotlinx.coroutines.delay(300)
                 mockQualityScore(90)
             }
             coEvery { anomalyDetectionService.calculateAnomalyScore(any()) } coAnswers {
-                kotlinx.coroutines.delay(100)
+                kotlinx.coroutines.delay(300)
                 0.2
             }
 
@@ -448,8 +448,8 @@ class ConflictDetectionServiceTest {
 
             // Then
             val duration = System.currentTimeMillis() - startTime
-            // Should take ~100ms (concurrent) not ~300ms (sequential)
-            assert(duration < 250) { "Expected concurrent execution but took ${duration}ms" }
+            // Sequential would take >= 900ms; concurrent is ~300ms plus scheduling overhead
+            assert(duration < 700) { "Expected concurrent execution but took ${duration}ms" }
         }
     }
 
