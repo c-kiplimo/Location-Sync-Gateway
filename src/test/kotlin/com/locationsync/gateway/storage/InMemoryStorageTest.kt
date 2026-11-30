@@ -19,7 +19,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should store and retrieve conflicts`() = runBlocking {
+    fun `should store and retrieve conflicts`() = runBlocking<Unit> {
         val conflict = Conflict(
             locationId = 123L,
             fieldType = "PHONE",
@@ -36,7 +36,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should filter conflicts by location ID`() = runBlocking {
+    fun `should filter conflicts by location ID`() = runBlocking<Unit> {
         val conflict1 = Conflict(
             locationId = 123L,
             fieldType = "PHONE",
@@ -62,7 +62,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should store and retrieve decisions`() = runBlocking {
+    fun `should store and retrieve decisions`() = runBlocking<Unit> {
         val conflictId = UUID.randomUUID()
         val decision = ResolutionDecision(
             conflictId = conflictId,
@@ -83,7 +83,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should retrieve decision by conflict ID`() = runBlocking {
+    fun `should retrieve decision by conflict ID`() = runBlocking<Unit> {
         val conflictId = UUID.randomUUID()
         val decision = ResolutionDecision(
             conflictId = conflictId,
@@ -104,7 +104,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `should filter conflicts by outcome`() = runBlocking {
+    fun `should filter conflicts by outcome`() = runBlocking<Unit> {
         val conflict = Conflict(
             locationId = 123L,
             fieldType = "CATEGORIES",
@@ -134,7 +134,7 @@ class InMemoryStorageTest {
     }
 
     @Test
-    fun `clear should remove all data`() = runBlocking {
+    fun `clear should remove all data`() = runBlocking<Unit> {
         val conflict = Conflict(
             locationId = 123L,
             fieldType = "PHONE",

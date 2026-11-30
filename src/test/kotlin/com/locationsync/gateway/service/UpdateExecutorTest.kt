@@ -35,7 +35,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should execute AUTO_ACCEPT decision successfully`() = runBlocking {
+    fun `should execute AUTO_ACCEPT decision successfully`() = runBlocking<Unit> {
         // Given
         val decision = ResolutionDecision(
             conflictId = UUID.randomUUID(),
@@ -96,7 +96,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should execute AUTO_REVERT decision successfully`() = runBlocking {
+    fun `should execute AUTO_REVERT decision successfully`() = runBlocking<Unit> {
         // Given
         val decision = ResolutionDecision(
             conflictId = UUID.randomUUID(),
@@ -141,7 +141,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should skip FLAG_FOR_REVIEW decision`() = runBlocking {
+    fun `should skip FLAG_FOR_REVIEW decision`() = runBlocking<Unit> {
         // Given
         val decision = ResolutionDecision(
             conflictId = UUID.randomUUID(),
@@ -171,7 +171,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should handle UberallApiException gracefully`() = runBlocking {
+    fun `should handle UberallApiException gracefully`() = runBlocking<Unit> {
         // Given
         val decision = ResolutionDecision(
             conflictId = UUID.randomUUID(),
@@ -200,7 +200,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should handle generic exceptions gracefully`() = runBlocking {
+    fun `should handle generic exceptions gracefully`() = runBlocking<Unit> {
         // Given
         val decision = ResolutionDecision(
             conflictId = UUID.randomUUID(),
@@ -229,7 +229,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should execute batch of decisions successfully`() = runBlocking {
+    fun `should execute batch of decisions successfully`() = runBlocking<Unit> {
         // Given
         val decisions = listOf(
             ResolutionDecision(
@@ -297,7 +297,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should handle mixed success and failure in batch`() = runBlocking {
+    fun `should handle mixed success and failure in batch`() = runBlocking<Unit> {
         // Given
         val decision1 = ResolutionDecision(
             conflictId = UUID.randomUUID(),
@@ -369,7 +369,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should return empty list for empty batch`() = runBlocking {
+    fun `should return empty list for empty batch`() = runBlocking<Unit> {
         // When
         val results = updateExecutor.executeBatch(emptyList())
 
@@ -378,7 +378,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should update website field correctly`() = runBlocking {
+    fun `should update website field correctly`() = runBlocking<Unit> {
         // Given
         val decision = ResolutionDecision(
             conflictId = UUID.randomUUID(),
@@ -434,7 +434,7 @@ class UpdateExecutorTest {
     }
 
     @Test
-    fun `should update email field correctly`() = runBlocking {
+    fun `should update email field correctly`() = runBlocking<Unit> {
         // Given
         val decision = ResolutionDecision(
             conflictId = UUID.randomUUID(),

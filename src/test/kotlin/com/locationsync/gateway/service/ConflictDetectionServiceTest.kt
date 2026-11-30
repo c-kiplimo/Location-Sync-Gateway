@@ -49,7 +49,7 @@ class ConflictDetectionServiceTest {
     inner class NoConflicts {
 
         @Test
-        fun `should return empty list when all fields match`() = runBlocking {
+        fun `should return empty list when all fields match`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(
                 phone = "+254712345678",
@@ -73,7 +73,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should not detect conflict for null external value when Uberall also null`() = runBlocking {
+        fun `should not detect conflict for null external value when Uberall also null`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(description = null)
             val uberallData = mapOf("description" to null)
@@ -95,7 +95,7 @@ class ConflictDetectionServiceTest {
     inner class PhoneConflicts {
 
         @Test
-        fun `should detect phone number conflict`() = runBlocking {
+        fun `should detect phone number conflict`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(phone = "+254799999999")
             val uberallData = mapOf("phone" to "+254712345678")
@@ -120,7 +120,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should include quality score in phone conflict`() = runBlocking {
+        fun `should include quality score in phone conflict`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(phone = "+254799999999")
             val uberallData = mapOf("phone" to "+254712345678")
@@ -143,7 +143,7 @@ class ConflictDetectionServiceTest {
     inner class OpeningHoursConflicts {
 
         @Test
-        fun `should detect opening hours conflict`() = runBlocking {
+        fun `should detect opening hours conflict`() = runBlocking<Unit> {
             // Given
             val externalHours = mapOf("Monday" to "08:00-20:00")
             val uberallHours = mapOf("Monday" to "09:00-18:00")
@@ -168,7 +168,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should not detect conflict for identical opening hours maps`() = runBlocking {
+        fun `should not detect conflict for identical opening hours maps`() = runBlocking<Unit> {
             // Given
             val hours = mapOf(
                 "Monday" to "09:00-18:00",
@@ -195,7 +195,7 @@ class ConflictDetectionServiceTest {
     inner class CoordinatesConflicts {
 
         @Test
-        fun `should detect coordinates conflict for different locations`() = runBlocking {
+        fun `should detect coordinates conflict for different locations`() = runBlocking<Unit> {
             // Given
             val externalCoords = Coordinates(-1.286389, 36.817223) // Nairobi
             val uberallCoords = Coordinates(-4.043477, 39.668206) // Mombasa
@@ -221,7 +221,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should not detect conflict for identical coordinates`() = runBlocking {
+        fun `should not detect conflict for identical coordinates`() = runBlocking<Unit> {
             // Given
             val coords = Coordinates(-1.286389, 36.817223)
             val event = createTestEvent(coordinates = coords)
@@ -239,7 +239,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should detect conflict when external coords null but Uberall has coords`() = runBlocking {
+        fun `should detect conflict when external coords null but Uberall has coords`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(coordinates = null)
             val uberallData = mapOf("coordinates" to Coordinates(-1.286389, 36.817223))
@@ -266,7 +266,7 @@ class ConflictDetectionServiceTest {
     inner class CategoriesConflicts {
 
         @Test
-        fun `should detect categories conflict`() = runBlocking {
+        fun `should detect categories conflict`() = runBlocking<Unit> {
             // Given
             val externalCategories = listOf("Restaurant", "Cafe")
             val uberallCategories = listOf("Restaurant")
@@ -291,7 +291,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should not detect conflict for same categories in different order`() = runBlocking {
+        fun `should not detect conflict for same categories in different order`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(categories = listOf("Cafe", "Restaurant"))
             val uberallData = mapOf("categories" to listOf("Restaurant", "Cafe"))
@@ -313,7 +313,7 @@ class ConflictDetectionServiceTest {
     inner class MultipleConflicts {
 
         @Test
-        fun `should detect multiple conflicts in single snapshot`() = runBlocking {
+        fun `should detect multiple conflicts in single snapshot`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(
                 phone = "+254799999999",
@@ -340,7 +340,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should share quality score across all conflicts in same snapshot`() = runBlocking {
+        fun `should share quality score across all conflicts in same snapshot`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(
                 phone = "+254799999999",
@@ -372,7 +372,7 @@ class ConflictDetectionServiceTest {
     inner class AsyncServiceIntegration {
 
         @Test
-        fun `should call quality scoring service`() = runBlocking {
+        fun `should call quality scoring service`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(phone = "+254799999999")
             val uberallData = mapOf("phone" to "+254712345678")
@@ -389,7 +389,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should call anomaly detection service`() = runBlocking {
+        fun `should call anomaly detection service`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(phone = "+254799999999")
             val uberallData = mapOf("phone" to "+254712345678")
@@ -406,7 +406,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should call Uberall data service`() = runBlocking {
+        fun `should call Uberall data service`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(phone = "+254799999999")
             val uberallData = mapOf("phone" to "+254712345678")
@@ -423,7 +423,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should run services concurrently`() = runBlocking {
+        fun `should run services concurrently`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(phone = "+254799999999")
             val uberallData = mapOf("phone" to "+254712345678")
@@ -458,7 +458,7 @@ class ConflictDetectionServiceTest {
     inner class ConfidenceCalculation {
 
         @Test
-        fun `should calculate confidence based on quality score and data source`() = runBlocking {
+        fun `should calculate confidence based on quality score and data source`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(
                 source = DataSource.GOOGLE_MY_BUSINESS,
@@ -479,7 +479,7 @@ class ConflictDetectionServiceTest {
         }
 
         @Test
-        fun `should reduce confidence for low quality scores`() = runBlocking {
+        fun `should reduce confidence for low quality scores`() = runBlocking<Unit> {
             // Given
             val event = createTestEvent(phone = "+254799999999")
             val uberallData = mapOf("phone" to "+254712345678")

@@ -84,7 +84,7 @@ class KafkaIntegrationTest {
     )
 
     @Test
-    fun `should publish and consume location snapshot event`() = runBlocking {
+    fun `should publish and consume location snapshot event`() = runBlocking<Unit> {
         val event = createTestEvent()
         producerService.sendSnapshot(event)
         delay(2000)
@@ -257,7 +257,7 @@ class MyServiceIntegrationTest {
     lateinit var service: MyService
 
     @Test
-    fun `should persist data correctly`() = runBlocking {
+    fun `should persist data correctly`() = runBlocking<Unit> {
         // Given
         val data = createTestData()
 
@@ -356,7 +356,7 @@ val relaxedMock = mockk<Service>(relaxed = true)
 Use `runBlocking` for suspend functions:
 ```kotlin
 @Test
-fun `should handle async operations`() = runBlocking {
+fun `should handle async operations`() = runBlocking<Unit> {
     val result = suspendingFunction()
     result shouldNotBe null
 }
