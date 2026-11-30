@@ -9,7 +9,6 @@ import io.micronaut.configuration.kafka.annotation.KafkaListener
 import io.micronaut.configuration.kafka.annotation.OffsetReset
 import io.micronaut.configuration.kafka.annotation.Topic
 import io.micronaut.context.annotation.Requires
-import io.micronaut.messaging.annotation.MessageHeader
 import kotlinx.coroutines.runBlocking
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.slf4j.LoggerFactory
@@ -37,11 +36,11 @@ class ConflictConsumer(
     fun receiveConflict(
         @KafkaKey key: String,
         event: ConflictDetectedEvent,
-        @MessageHeader("kafka_offset") offset: Long,
-        @MessageHeader("kafka_partition") partition: Int,
         record: ConsumerRecord<String, ConflictDetectedEvent>
     ) = runBlocking {
         val startTime = System.currentTimeMillis()
+        val offset = record.offset()
+        val partition = record.partition()
 
         try {
             logger.info(

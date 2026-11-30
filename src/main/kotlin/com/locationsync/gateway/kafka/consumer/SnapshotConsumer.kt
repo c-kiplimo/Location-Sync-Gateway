@@ -8,7 +8,6 @@ import io.micronaut.configuration.kafka.annotation.KafkaListener
 import io.micronaut.configuration.kafka.annotation.OffsetReset
 import io.micronaut.configuration.kafka.annotation.Topic
 import io.micronaut.context.annotation.Requires
-import io.micronaut.messaging.annotation.MessageHeader
 import kotlinx.coroutines.runBlocking
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.slf4j.LoggerFactory
@@ -35,11 +34,11 @@ class SnapshotConsumer(
     fun receiveSnapshot(
         @KafkaKey key: String,
         event: LocationSnapshotEvent,
-        @MessageHeader("kafka_offset") offset: Long,
-        @MessageHeader("kafka_partition") partition: Int,
         record: ConsumerRecord<String, LocationSnapshotEvent>
     ) = runBlocking {
         val startTime = System.currentTimeMillis()
+        val offset = record.offset()
+        val partition = record.partition()
 
         try {
             logger.info(
