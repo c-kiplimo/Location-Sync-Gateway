@@ -155,6 +155,10 @@ class ConflictDetectionService(
             value1 is String && value2 is String -> {
                 normalizeString(value1) == normalizeString(value2)
             }
+            // Lists such as categories are unordered sets of labels
+            value1 is Collection<*> && value2 is Collection<*> -> {
+                normalizeCollection(value1) == normalizeCollection(value2)
+            }
             else -> value1 == value2
         }
     }
@@ -165,6 +169,9 @@ class ConflictDetectionService(
     private fun normalizeString(value: String): String {
         return value.trim().lowercase()
     }
+
+    private fun normalizeCollection(values: Collection<*>): Set<Any?> =
+        values.map { if (it is String) normalizeString(it) else it }.toSet()
 
     /**
      * Calculate confidence score for the conflict.
