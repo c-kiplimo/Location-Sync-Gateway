@@ -127,7 +127,7 @@ external-apis:
 
   uberall:
     api:
-      base-url: ${UBERALL_API_BASE_URL:https://uberall.com/api}
+      base-url: ${UBERALL_API_BASE_URL:`https://uberall.com/api`}
       private-key: ${UBERALL_PRIVATE_KEY:}
       timeout: 30s
 
