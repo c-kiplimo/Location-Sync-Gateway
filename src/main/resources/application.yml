@@ -6,6 +6,10 @@ micronaut:
     cors:
       enabled: true
 
+  # micronaut-security is on the classpath and enabled by default; opt in explicitly
+  security:
+    enabled: ${SECURITY_ENABLED:false}
+
   # Metrics and health
   metrics:
     enabled: true
