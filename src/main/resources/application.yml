@@ -40,11 +40,20 @@ datasources:
     password: ${DB_PASSWORD:smartcode}
     dialect: POSTGRES
     schema-generate: NONE  # Use Flyway for migrations
-    maximum-pool-size: 50
-    minimum-idle: 10
+    maximum-pool-size: ${DB_POOL_MAX:5}
+    minimum-idle: 1
     connection-timeout: 30000
     idle-timeout: 600000
     max-lifetime: 1800000
+
+# R2DBC (reactive) connection used by PostgreSQLStorage
+r2dbc:
+  datasources:
+    default:
+      url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:location_sync_gateway}
+      username: ${DB_USER:postgres}
+      password: ${DB_PASSWORD:smartcode}
+      dialect: POSTGRES
 
 # Flyway migrations
 flyway:
