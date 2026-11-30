@@ -126,7 +126,10 @@ class SimulationController @Inject constructor(
         @QueryValue(defaultValue = "10") count: Int,
 
         @Parameter(description = "Type of conflict to generate (PHONE, HOURS, COORDINATES, CATEGORIES, ADDRESS)")
-        @QueryValue conflictType: String?
+        @QueryValue conflictType: String?,
+
+        @Parameter(description = "Starting location ID", example = "20000")
+        @QueryValue(defaultValue = "20000") startLocationId: Long
     ): HttpResponse<SimulationResponse> = runBlocking {
         logger.info("Generating $count conflict scenarios")
 
@@ -139,7 +142,7 @@ class SimulationController @Inject constructor(
         var generatedPairs = 0
 
         repeat(count) { index ->
-            val locationId = 20000L + index
+            val locationId = startLocationId + index
             val baseSnapshot = dataSimulator.generateHighQualitySnapshot(locationId)
             val conflictingSnapshot = dataSimulator.generateConflictSnapshot(
                 baseSnapshot,
@@ -173,7 +176,7 @@ class SimulationController @Inject constructor(
             SimulationResponse(
                 generated = generatedPairs * 2, // Baseline + conflicting
                 source = "MIXED",
-                locationIdRange = LocationIdRange(20000L, 20000L + count - 1),
+                locationIdRange = LocationIdRange(startLocationId, startLocationId + count - 1),
                 qualityDistribution = null,
                 message = "Successfully generated $generatedPairs conflict scenario pairs"
             )
