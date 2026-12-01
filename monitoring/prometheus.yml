@@ -1,48 +1,31 @@
+# Prometheus for local development (docker compose --profile monitoring up -d).
+# Both applications run on the host, so they are reached through host.docker.internal.
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
   external_labels:
-    cluster: 'location-sync-gateway-local'
-    environment: 'development'
+    environment: 'local'
+
+rule_files:
+  - /etc/prometheus/alerting-rules.yml
 
 scrape_configs:
-  # Application metrics
-  - job_name: 'location-sync-gateway'
+  # location-sync-gateway (Micronaut): JVM, HTTP, Kafka client and location_sync_* pipeline metrics
+  - job_name: 'gateway'
     metrics_path: '/prometheus'
     static_configs:
-      - targets: ['host.docker.internal:8080']
+      - targets: ['host.docker.internal:9096']
         labels:
           service: 'location-sync-gateway'
-          component: 'application'
 
-  # Kafka metrics (JMX Exporter)
-  - job_name: 'kafka'
+  # location-sync-ai-service (FastAPI + prometheus-fastapi-instrumentator)
+  - job_name: 'ai-service'
+    metrics_path: '/metrics'
     static_configs:
-      - targets: ['kafka:9101']
+      - targets: ['host.docker.internal:8081']
         labels:
-          service: 'kafka'
-          component: 'message-broker'
+          service: 'location-sync-ai-service'
 
-  # PostgreSQL metrics (requires postgres_exporter)
-  - job_name: 'postgres'
-    static_configs:
-      - targets: ['postgres:9187']
-        labels:
-          service: 'postgres'
-          component: 'database'
-
-  # Redis metrics (requires redis_exporter)
-  - job_name: 'redis'
-    static_configs:
-      - targets: ['redis:9121']
-        labels:
-          service: 'redis'
-          component: 'cache'
-
-  # Prometheus self-monitoring
   - job_name: 'prometheus'
     static_configs:
       - targets: ['localhost:9090']
-        labels:
-          service: 'prometheus'
-          component: 'monitoring'
