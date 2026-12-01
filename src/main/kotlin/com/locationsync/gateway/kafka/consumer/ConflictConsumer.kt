@@ -1,6 +1,7 @@
 package com.locationsync.gateway.kafka.consumer
 
 import com.locationsync.gateway.kafka.event.ConflictDetectedEvent
+import com.locationsync.gateway.metrics.PipelineMetrics
 import com.locationsync.gateway.model.ResolutionOutcome
 import com.locationsync.gateway.repository.DataStorage
 import com.locationsync.gateway.service.ResolutionEngine
@@ -42,7 +43,8 @@ class ConflictConsumer(
     private val resolutionEngine: ResolutionEngine,
     private val aiAdvisor: AiResolutionAdvisor,
     private val dataStorage: DataStorage,
-    private val errorHandler: KafkaErrorHandler
+    private val errorHandler: KafkaErrorHandler,
+    private val metrics: PipelineMetrics
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -80,9 +82,12 @@ class ConflictConsumer(
             ResolutionOutcome.FLAG_FOR_REVIEW -> flagForReview(event, decision.reason)
         }
 
+        val durationMs = System.currentTimeMillis() - startTime
+        metrics.decisionMade(decision.outcome.name, decision.ruleApplied)
+        metrics.recordResolution(java.time.Duration.ofMillis(durationMs))
         logger.info(
             "Completed conflict processing: conflictId={}, outcome={}, duration={}ms",
-            event.conflictId, decision.outcome, System.currentTimeMillis() - startTime
+            event.conflictId, decision.outcome, durationMs
         )
     }
 

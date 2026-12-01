@@ -1,5 +1,6 @@
 package com.locationsync.gateway.kafka.consumer
 
+import com.locationsync.gateway.metrics.PipelineMetrics
 import io.micronaut.json.JsonMapper
 import jakarta.inject.Singleton
 import kotlinx.coroutines.delay
@@ -20,7 +21,8 @@ import org.slf4j.LoggerFactory
 @Singleton
 class KafkaErrorHandler(
     private val dlqHandler: DeadLetterQueueHandler,
-    private val jsonMapper: JsonMapper
+    private val jsonMapper: JsonMapper,
+    private val metrics: PipelineMetrics
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -43,12 +45,14 @@ class KafkaErrorHandler(
                 record.topic(), record.partition(), record.offset(), e.message
             )
             dlqHandler.send(record, e, attemptCount = 1)
+            metrics.messageSentToDlq(record.topic())
             return false
         }
 
         for (attempt in 1..MAX_ATTEMPTS) {
             try {
                 handler(event)
+                metrics.messageProcessed(record.topic())
                 return true
             } catch (e: Exception) {
                 val retryable = isRetryableError(e)
@@ -59,12 +63,14 @@ class KafkaErrorHandler(
                         attempt, retryable, record.topic(), record.partition(), record.offset(), e
                     )
                     dlqHandler.send(record, e, attempt)
+                    metrics.messageSentToDlq(record.topic())
                     return false
                 }
                 logger.warn(
                     "Processing failed (attempt {}/{}), retrying: topic={}, partition={}, offset={}, error={}",
                     attempt, MAX_ATTEMPTS, record.topic(), record.partition(), record.offset(), e.message
                 )
+                metrics.messageRetried(record.topic())
                 delay(BACKOFF_MS * attempt)
             }
         }

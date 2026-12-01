@@ -7,7 +7,9 @@ import com.locationsync.gateway.model.ResolutionDecision
 import com.locationsync.gateway.model.ResolutionOutcome
 import com.locationsync.gateway.model.enums.DataSource
 import com.locationsync.gateway.model.enums.FieldType
+import com.locationsync.gateway.metrics.PipelineMetrics
 import io.kotest.matchers.shouldBe
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -41,7 +43,12 @@ class AiResolutionAdvisorTest {
         ruleApplied = if (outcome == ResolutionOutcome.FLAG_FOR_REVIEW) null else "some-rule"
     )
 
-    private fun advisor(enabled: Boolean = true) = AiResolutionAdvisor(client, enabled, 0.9)
+    private val registry = SimpleMeterRegistry()
+
+    private fun advisor(enabled: Boolean = true) = AiResolutionAdvisor(client, enabled, 0.9, PipelineMetrics(registry))
+
+    private fun aiCount(result: String) =
+        registry.find("location_sync.ai.predictions").tag("result", result).counter()?.count() ?: 0.0
 
     @Test
     fun `rule-based decisions are never sent to the AI service`() = runBlocking<Unit> {
@@ -60,6 +67,7 @@ class AiResolutionAdvisorTest {
         result.outcome shouldBe ResolutionOutcome.AUTO_ACCEPT
         result.ruleApplied shouldBe AiResolutionAdvisor.AI_RULE
         result.reason shouldBe "AI prediction (confidence 0.95): Website updates are low risk"
+        aiCount("applied") shouldBe 1.0
     }
 
     @Test
@@ -77,6 +85,7 @@ class AiResolutionAdvisorTest {
 
         val flagged = decision(ResolutionOutcome.FLAG_FOR_REVIEW)
         advisor().refine(event, flagged) shouldBe flagged
+        aiCount("unavailable") shouldBe 1.0
     }
 
     @Test

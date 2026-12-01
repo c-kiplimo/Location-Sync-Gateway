@@ -4,6 +4,8 @@ import com.locationsync.gateway.client.ai.AiConflictData
 import com.locationsync.gateway.client.ai.AiResolutionRequest
 import com.locationsync.gateway.client.ai.AiServiceClient
 import com.locationsync.gateway.kafka.event.ConflictDetectedEvent
+import com.locationsync.gateway.metrics.PipelineMetrics
+import com.locationsync.gateway.metrics.PipelineMetrics.AiResult
 import com.locationsync.gateway.model.ResolutionDecision
 import com.locationsync.gateway.model.ResolutionOutcome
 import io.micronaut.context.annotation.Value
@@ -22,7 +24,8 @@ import org.slf4j.LoggerFactory
 class AiResolutionAdvisor(
     private val client: AiServiceClient,
     @Value("\${location-sync-gateway.ml-prediction.enabled:false}") private val enabled: Boolean,
-    @Value("\${ai.models.resolution-predictor.confidence-threshold:0.9}") private val confidenceThreshold: Double
+    @Value("\${ai.models.resolution-predictor.confidence-threshold:0.9}") private val confidenceThreshold: Double,
+    private val metrics: PipelineMetrics
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -36,6 +39,7 @@ class AiResolutionAdvisor(
                 "AI service unavailable, keeping rule-based decision: conflictId={}, error={}",
                 event.conflictId, e.message
             )
+            metrics.aiPrediction(AiResult.UNAVAILABLE)
             return decision
         }
 
@@ -47,8 +51,11 @@ class AiResolutionAdvisor(
         if (prediction.predictedOutcome == ResolutionOutcome.FLAG_FOR_REVIEW ||
             prediction.confidence < confidenceThreshold
         ) {
+            metrics.aiPrediction(AiResult.KEPT)
             return decision
         }
+
+        metrics.aiPrediction(AiResult.APPLIED)
 
         return decision.copy(
             outcome = prediction.predictedOutcome,

@@ -2,6 +2,7 @@ package com.locationsync.gateway.kafka.consumer
 
 import com.locationsync.gateway.kafka.event.LocationSnapshotEvent
 import com.locationsync.gateway.kafka.producer.LocationEventProducerService
+import com.locationsync.gateway.metrics.PipelineMetrics
 import com.locationsync.gateway.service.ConflictDetectionService
 import io.micronaut.configuration.kafka.annotation.KafkaListener
 import io.micronaut.configuration.kafka.annotation.OffsetReset
@@ -38,7 +39,8 @@ import org.slf4j.LoggerFactory
 class SnapshotConsumer(
     private val conflictDetectionService: ConflictDetectionService,
     private val eventProducer: LocationEventProducerService,
-    private val errorHandler: KafkaErrorHandler
+    private val errorHandler: KafkaErrorHandler,
+    private val metrics: PipelineMetrics
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -64,6 +66,7 @@ class SnapshotConsumer(
                 conflicts.size, event.payload.locationId, event.source
             )
             eventProducer.sendBatchConflicts(conflicts)
+            conflicts.forEach { metrics.conflictDetected(it.fieldType.name, it.source.name) }
         } else {
             logger.debug("No conflicts detected for locationId={}, source={}", event.payload.locationId, event.source)
         }
