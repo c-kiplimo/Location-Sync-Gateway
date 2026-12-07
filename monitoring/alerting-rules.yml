@@ -1,0 +1,71 @@
+# Alert rules evaluated by Prometheus. View them at http://localhost:9090/alerts.
+# Every expression uses a metric the services really expose (see docs/SOLUTION_DESIGN.md, Observability).
+groups:
+  - name: location-sync-availability
+    rules:
+      - alert: GatewayDown
+        expr: up{job="gateway"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "location-sync-gateway is not responding on /prometheus"
+
+      - alert: AiServiceDown
+        expr: up{job="ai-service"} == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "AI service is down; unruled conflicts will stay FLAG_FOR_REVIEW"
+
+  - name: location-sync-pipeline
+    rules:
+      - alert: KafkaConsumerLagHigh
+        expr: sum by (topic) (kafka_consumer_records_lag_records{job="gateway"}) > 1000
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Consumer lag on {{ $labels.topic }} is {{ $value }} records"
+
+      - alert: MessagesSentToDlq
+        expr: sum by (topic) (increase(location_sync_messages_total{result="dlq"}[5m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} message(s) from {{ $labels.topic }} went to the DLQ in 5 min"
+          description: "Inspect with kafka-console-consumer on <topic>.dlq"
+
+      - alert: HighRetryRate
+        expr: sum(rate(location_sync_messages_total{result="retried"}[5m])) > 0.5
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Pipeline is retrying more than 0.5 messages/s (database or network trouble?)"
+
+      - alert: SlowConflictResolution
+        expr: histogram_quantile(0.95, sum by (le) (rate(location_sync_conflict_resolution_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 conflict resolution time is {{ $value | humanizeDuration }}"
+
+      - alert: AiPredictionsUnavailable
+        expr: sum(rate(location_sync_ai_predictions_total{result="unavailable"}[5m])) > 0
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Gateway cannot reach the AI service; predictions are being skipped"
+
+  - name: location-sync-runtime
+    rules:
+      - alert: GatewayHttp5xx
+        expr: sum(rate(http_server_requests_seconds_count{job="gateway", status=~"5.."}[5m])) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Gateway returns {{ $value }} 5xx responses/s"
+
+      - alert: GatewayHeapHigh
+        expr: sum(jvm_memory_used_bytes{job="gateway", area="heap"}) / sum(jvm_memory_max_bytes{job="gateway", area="heap"} > 0) > 0.85
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Gateway heap usage is {{ $value | humanizePercentage }}"

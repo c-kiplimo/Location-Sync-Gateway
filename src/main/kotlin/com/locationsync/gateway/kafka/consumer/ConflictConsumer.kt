@@ -1,9 +1,11 @@
 package com.locationsync.gateway.kafka.consumer
 
 import com.locationsync.gateway.kafka.event.ConflictDetectedEvent
+import com.locationsync.gateway.metrics.PipelineMetrics
 import com.locationsync.gateway.model.ResolutionOutcome
 import com.locationsync.gateway.repository.DataStorage
 import com.locationsync.gateway.service.ResolutionEngine
+import com.locationsync.gateway.service.ai.AiResolutionAdvisor
 import io.micronaut.configuration.kafka.annotation.KafkaListener
 import io.micronaut.configuration.kafka.annotation.OffsetReset
 import io.micronaut.configuration.kafka.annotation.Topic
@@ -39,8 +41,10 @@ import org.slf4j.LoggerFactory
 @Requires(property = "kafka.enabled", value = "true", defaultValue = "false")
 class ConflictConsumer(
     private val resolutionEngine: ResolutionEngine,
+    private val aiAdvisor: AiResolutionAdvisor,
     private val dataStorage: DataStorage,
-    private val errorHandler: KafkaErrorHandler
+    private val errorHandler: KafkaErrorHandler,
+    private val metrics: PipelineMetrics
 ) {
     private val logger = LoggerFactory.getLogger(javaClass)
 
@@ -59,7 +63,8 @@ class ConflictConsumer(
         )
 
         val conflict = event.toConflict()
-        val decision = resolutionEngine.resolve(conflict)
+        // Rules first; the AI service only weighs in on conflicts no rule covers
+        val decision = aiAdvisor.refine(event, resolutionEngine.resolve(conflict))
 
         // Persist the conflict first: resolution_decisions.conflict_id is a FK to conflicts(id).
         // saveConflict is an upsert, so redelivered messages are safe.
@@ -77,9 +82,12 @@ class ConflictConsumer(
             ResolutionOutcome.FLAG_FOR_REVIEW -> flagForReview(event, decision.reason)
         }
 
+        val durationMs = System.currentTimeMillis() - startTime
+        metrics.decisionMade(decision.outcome.name, decision.ruleApplied)
+        metrics.recordResolution(java.time.Duration.ofMillis(durationMs))
         logger.info(
             "Completed conflict processing: conflictId={}, outcome={}, duration={}ms",
-            event.conflictId, decision.outcome, System.currentTimeMillis() - startTime
+            event.conflictId, decision.outcome, durationMs
         )
     }
 

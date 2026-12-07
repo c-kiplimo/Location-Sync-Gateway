@@ -36,11 +36,10 @@ target/
 # Micronaut
 .micronaut/
 
-# Documentation (keep local only)
-docs/
-
-# MVP README (keep local only)
-docs/MVP1-README.md
+# Documentation: only the design doc and diagram are published
+docs/*
+!docs/SOLUTION_DESIGN.md
+!docs/architecture.svg
 
 # Temporary files
 tmpclaude-*

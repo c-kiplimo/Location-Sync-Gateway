@@ -1,6 +1,8 @@
 package com.locationsync.gateway.kafka.consumer
 
+import com.locationsync.gateway.metrics.PipelineMetrics
 import io.kotest.matchers.shouldBe
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.micronaut.json.JsonMapper
 import io.mockk.every
 import io.mockk.just
@@ -23,7 +25,7 @@ class KafkaErrorHandlerTest {
     fun setup() {
         dlq = mockk()
         every { dlq.send(any(), any(), any()) } just runs
-        handler = KafkaErrorHandler(dlq, JsonMapper.createDefault())
+        handler = KafkaErrorHandler(dlq, JsonMapper.createDefault(), PipelineMetrics(SimpleMeterRegistry()))
     }
 
     private fun record(value: String) = ConsumerRecord<String, String>("location.snapshots", 0, 7L, "k", value)

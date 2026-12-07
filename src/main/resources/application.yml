@@ -10,6 +10,14 @@ micronaut:
   security:
     enabled: ${SECURITY_ENABLED:false}
 
+  # Python AI service (location-sync-ai-service), used for resolution predictions
+  http:
+    services:
+      ai-service:
+        url: ${AI_SERVICE_URL:`http://localhost:8081`}
+        connect-timeout: 1s
+        read-timeout: 2s
+
   # Metrics and health
   metrics:
     enabled: true
@@ -188,7 +196,7 @@ location-sync-gateway:
   anomaly-detection:
     enabled: ${ANOMALY_DETECTION_ENABLED:true}
   ml-prediction:
-    enabled: ${ML_PREDICTION_ENABLED:false}
+    enabled: ${ML_PREDICTION_ENABLED:true}
   llm-explanations:
     enabled: ${LLM_EXPLANATIONS_ENABLED:false}
   executor:
