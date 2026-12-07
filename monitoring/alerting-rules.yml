@@ -1,5 +1,5 @@
 # Alert rules evaluated by Prometheus. View them at http://localhost:9090/alerts.
-# Every expression uses a metric the services really expose (see docs/SYSTEM_WALKTHROUGH.md, Monitoring).
+# Every expression uses a metric the services really expose (see docs/SOLUTION_DESIGN.md, Observability).
 groups:
   - name: location-sync-availability
     rules:
