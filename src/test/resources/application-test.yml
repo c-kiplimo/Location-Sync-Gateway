@@ -14,6 +14,15 @@ datasources:
     schema-generate: CREATE_DROP
     dialect: POSTGRES
 
+# R2DBC datasource (from application.yml) also gets a throwaway Testcontainers
+# database, so tests never depend on a PostgreSQL running on localhost:5432
+r2dbc:
+  datasources:
+    default:
+      url: r2dbc:tc:postgresql:///test_db?TC_IMAGE_TAG=15
+      username: test
+      password: test
+
 # Tests keep data in memory so they never touch a real database
 storage:
   type: in-memory

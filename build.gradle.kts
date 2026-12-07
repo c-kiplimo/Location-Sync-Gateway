@@ -120,6 +120,7 @@ dependencies {
     testImplementation("org.testcontainers:junit-jupiter:1.21.4")
     testImplementation("org.testcontainers:postgresql:1.21.4")
     testImplementation("org.testcontainers:kafka:1.21.4")
+    testImplementation("org.testcontainers:r2dbc:1.21.4")
     testImplementation("io.micronaut.testresources:micronaut-test-resources-client")
 
     // WireMock for mocking external HTTP APIs
